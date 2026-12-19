@@ -7,7 +7,7 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   plugins: [
     vue(),
-    electron({
+    process.env.FLOWCALENDAR_WEB === '1' ? [] : electron({
       main: {
         // Shortcut of `build.lib.entry`.
         entry: 'electron/main.ts',

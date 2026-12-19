@@ -14,7 +14,8 @@
                     "x64"
                 ]
             }
-        ]
+        ],
+        "signAndEditExecutable": false
     },
     "nsis": {
         "oneClick": false,
@@ -22,19 +23,34 @@
         "allowToChangeInstallationDirectory": true
     },
     "files": [
-        "dist",
-        "dist-electron"
+        "dist-electron/**",
+        "!node_modules/**"
     ],
     "extraResources": [
         {
-            "from": "src/backend/app.exe",
-            "to": "../app.exe",
+            "from": "src/backend",
+            "to": "backend",
             "filter": [
-                "**/*"
+                "**/*.py",
+                "!**/.langgraph_api/**",
+                "!**/__pycache__/**"
             ]
+        },
+        {
+            "from": "build-runtime/python",
+            "to": "runtime"
+        },
+        {
+            "from": "dist",
+            "to": "web"
+        },
+        {
+            "from": "docs/Internship-Catcher-LICENSE.txt",
+            "to": "Internship-Catcher-LICENSE.txt"
         }
     ],
     "directories": {
         "output": "build"
-    }
+    },
+    "electronDist": "node_modules/electron/dist"
 }

@@ -18,7 +18,7 @@ from langchain_core.tools import tool
 from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel, Field
 
-from llms import fastllm, llm
+from llms import fastllm, llm, DASHSCOPE_API_KEY
 from prompts import Retriever_prompt
 from States import State
 
@@ -26,7 +26,7 @@ from States import State
 def get_db_path(destination: str) -> str:
     """获取用户文档下 FlowCalendar 目录中的数据/索引文件路径。"""
     docs_dir = os.path.join(os.path.expanduser("~"), "Documents")
-    app_dir = os.path.join(docs_dir, "FlowCalendar")
+    app_dir = os.getenv("FLOWCALENDAR_DATA_DIR") or os.path.join(docs_dir, "FlowCalendar")
     os.makedirs(app_dir, exist_ok=True)
     return os.path.join(app_dir, destination)
 
@@ -110,14 +110,6 @@ def retrieve_again_or_forward(state: State) -> Literal["tools", "refine_output_f
 # RAG 工具（懒加载，避免索引不存在时启动失败）
 # ---------------------------------------------------------------------------
 
-_DASHSCOPE_API_KEY = os.getenv(
-    "DASHSCOPE_API_KEY", "sk-17ac2b2ecf484caba72a55292d658feb"
-)
-
-_embed = DashScopeEmbeddings(
-    model="text-embedding-v1", dashscope_api_key=_DASHSCOPE_API_KEY
-)
-
 _retriever_tool = None
 _rag_tool_node: ToolNode | None = None
 
@@ -130,7 +122,7 @@ def _ensure_retriever_tool():
     index_path = get_db_path("faiss_index")
     vector_store = FAISS.load_local(
         folder_path=index_path,
-        embeddings=_embed,
+        embeddings=DashScopeEmbeddings(model="text-embedding-v1", dashscope_api_key=DASHSCOPE_API_KEY),
         allow_dangerous_deserialization=True,
     )
     _retriever_tool = create_retriever_tool(

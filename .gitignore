@@ -8,6 +8,15 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.env
+.env.*
+.data/
+*.pem
+*.key
+.venv/
+.pytest_cache/
+**/__pycache__/
+**/.langgraph_api/
 build/
 dist
 dist-electron
@@ -32,3 +41,4 @@ src/backend/app.spec
 *.njsproj
 *.sln
 *.sw?
+/build-runtime/

@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { backend } from '../../service/backend';
 import { nodeViewProps, NodeViewWrapper } from '@tiptap/vue-3'
 import { ref, onMounted } from 'vue'
 import { FileText, X } from 'lucide-vue-next'
@@ -76,7 +77,7 @@ const deleteDocument = async () => {
     
     console.log('删除转换文档记录，ID:', convertedDocId)
     
-    const response = await axios.delete(`http://localhost:5000/api/converted_documents/${convertedDocId}`)
+    const response = await axios.delete(`${backend}/api/converted_documents/${convertedDocId}`)
     
     if (response.status === 204) {
       console.log('转换文档记录删除成功')

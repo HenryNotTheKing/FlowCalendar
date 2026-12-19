@@ -1,10 +1,11 @@
+import { backend } from './backend';
 import axios from 'axios';
 import { ScheduleStore } from "../stores/Calendar/ScheduleStore";
 // 设置axios基础配置
 
 
 const apiClient = axios.create({
-  baseURL: 'http://localhost:5000/api', // Flask后端地址
+  baseURL: backend + '/api', // Flask后端地址
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
@@ -22,7 +23,23 @@ interface ChatMessage {
   is_resume: boolean;
 }
 
+export interface InternshipReport {
+  id: string;
+  title: string;
+  days: number;
+  reviewed: boolean;
+  demo: boolean;
+  documentId?: string;
+  followed?: number[];
+  items: Array<{ key: string; title: string; date: string; status: string; url: string; detail: string }>;
+  warnings: string[];
+  trace: string[];
+}
+
 interface SendMessageOptions extends ChatMessage {
+  signal?: AbortSignal;
+  onLogin?: () => void;
+  onInternships?: (report: InternshipReport) => void;
   onProgress?: (progress: string) => void;
 }
 /**
@@ -32,15 +49,16 @@ interface SendMessageOptions extends ChatMessage {
  */
 export async function* sendMessage(message: SendMessageOptions): AsyncGenerator<string, void, unknown> {
   try {
-    console.log('发送消息:', resume);
+    const {signal, onProgress, onInternships, onLogin, ...payload} = message;
     const useScheduleStore = ScheduleStore();
     // 使用Fetch API处理流式响应
-    const response = await fetch('http://localhost:5000/api/chat', {
+    const response = await fetch(backend + '/api/chat', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({...message, is_resume: resume}),
+      signal,
+      body: JSON.stringify({...payload, is_resume: resume}),
     });
     
     if (!response.ok) {
@@ -55,30 +73,33 @@ export async function* sendMessage(message: SendMessageOptions): AsyncGenerator<
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     
+    let pending = '';
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
-      
-      // 解码数据块
-      const chunk = decoder.decode(value, { stream: true });
-      
-      // 按行分割数据块，因为后端发送的是带换行符的JSON字符串
-      const lines = chunk.split('\n').filter(line => line.trim() !== '');
+      pending += decoder.decode(value, {stream: !done});
+      const lines = pending.split('\n');
+      pending = done ? '' : lines.pop() || '';
       
       for (const line of lines) {
-        try {
-          // 解析JSON数据
+        if (line.trim()) {
           const data = JSON.parse(line);
-          console.log('Received data:', data);
+          if (data.type === 'login_required') {
+            onLogin?.();
+            continue;
+          }
+          if (data.type === 'internships') {
+            onInternships?.(data.data);
+            continue;
+          }
           // 根据数据类型处理
           if (data.type === 'error') {
             yield "抱歉，出错了，请重启软件后重新尝试。" + String(data.data)
-            throw new Error(data.data);
+            return;
           }
           if (data.type === 'progress') {
             // 调用进度回调函数
-            if (message.onProgress && data.message !== undefined && data.message !== null) {
-              message.onProgress(data.message);
+            if (onProgress && data.message !== undefined && data.message !== null) {
+              onProgress(data.message);
             }
             continue;
           }
@@ -96,17 +117,12 @@ export async function* sendMessage(message: SendMessageOptions): AsyncGenerator<
           }else if(data.is_resume === false){
             resume = false;
           }
-          console.log(data);
-          // yield 消息内容
-          
-        } catch (parseError) {
-          // 如果解析失败，可能是不完整的数据，跳过
-          console.warn('Failed to parse JSON:', line);
         }
       }
+      if (done) break;
     }
   } catch (error) {
-    console.error('发送消息时出错:', error);
+    if (error instanceof Error && error.name === 'AbortError') throw error;
     throw new Error('网络错误或服务器无响应');
   }
 }

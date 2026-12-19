@@ -1,10 +1,11 @@
+import { backend } from '../../service/backend';
 import { defineStore } from "pinia";
 import axios from 'axios';
 import { Project, TodoTask } from '../../types/todolist';
 
 // 创建axios实例
 const api = axios.create({
-  baseURL: 'http://localhost:5000/api/todo', // 后端API的基础路径
+  baseURL: backend + '/api/todo', // 后端API的基础路径
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',

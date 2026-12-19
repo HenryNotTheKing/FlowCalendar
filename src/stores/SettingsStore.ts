@@ -16,6 +16,8 @@ function emptyProvider(): ProviderState {
 export const SettingsStore = defineStore('settings', () => {
   const deepseek = ref<ProviderState>(emptyProvider())
   const dashscope = ref<ProviderState>(emptyProvider())
+  const legacyLinks = ref(false)
+  const internshipsEnabled = ref(true)
   const loading = ref(false)
   const saving = ref(false)
   const lastError = ref<string>('')
@@ -25,6 +27,8 @@ export const SettingsStore = defineStore('settings', () => {
     lastError.value = ''
     try {
       const data = await fetchLlmConfig()
+      legacyLinks.value = data.internships_enabled === undefined
+      internshipsEnabled.value = data.internships_enabled !== false
       deepseek.value = {
         baseUrl: data.deepseek.base_url || '',
         apiKey: '',
@@ -44,11 +48,12 @@ export const SettingsStore = defineStore('settings', () => {
     }
   }
 
-  async function saveConfig(): Promise<boolean> {
+  async function saveConfig(enabled = internshipsEnabled.value): Promise<boolean> {
     saving.value = true
     lastError.value = ''
     try {
       await saveLlmConfig({
+        internships_enabled: enabled,
         deepseek: {
           base_url: deepseek.value.baseUrl.trim(),
           api_key: deepseek.value.apiKey, // 空字符串 → 后端保留旧值
@@ -69,5 +74,5 @@ export const SettingsStore = defineStore('settings', () => {
     }
   }
 
-  return { deepseek, dashscope, loading, saving, lastError, fetchConfig, saveConfig }
+  return { legacyLinks, internshipsEnabled, deepseek, dashscope, loading, saving, lastError, fetchConfig, saveConfig }
 })

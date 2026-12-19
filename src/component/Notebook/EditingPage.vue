@@ -1,5 +1,7 @@
 <template>
-  <div class="editor-container" spellcheck="false">
+  <div class="editor-container" spellcheck="false"
+    @mousedown.capture="docStore.currentDocId.startsWith('ic-') && openArchivedSource($event)"
+    @click.capture="docStore.currentDocId.startsWith('ic-') && openArchivedSource($event)">
     <div v-if="editor">
       <floating-menu :editor="editor" v-if="showFloatingMenu" :tippy-options="{ placement: 'top' }">
         <div class="floating-menu">
@@ -153,6 +155,8 @@
 </template>
 
 <script setup>
+import { backend } from '../../service/backend';
+import { openArchivedSource } from '../../service/noteLinks'
 import { Heading as HeadingIcon, Heading1, Heading2, Heading3, TextQuote, List, AArrowDown,AArrowUp, Highlighter, Minus, FilePlus2} from 'lucide-vue-next'
 import { CodeXml, ImageUp, AlignCenter, AlignLeft, AlignRight, ListOrdered, ListTodo, Italic, Bold, Underline as UnderlineIcon, Strikethrough, Table as TableIcon } from 'lucide-vue-next'
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
@@ -214,6 +218,8 @@ lowlight.register('c++', cpp)
 lowlight.register('java', java)
 lowlight.register('c', c)
 
+// Ignore initialization transactions until this document's saved content has loaded.
+let loadedId = ''
 const editor = useEditor({
   extensions: [
     CustomDocument,
@@ -271,7 +277,7 @@ const editor = useEditor({
 
   `,
   onUpdate: ({ editor }) => {
-    if (docStore.currentDocId) {
+    if (loadedId && loadedId === docStore.currentDocId) {
       docStore.saveCurrentDocument(editor.getHTML())
       console.log('文档内容已更新')
     }
@@ -298,12 +304,17 @@ const editor = useEditor({
   },
 })
 
-watch(() => docStore.docChanged, async () => {
-  
+watch(() => [docStore.currentDocId, docStore.docChanged], async (_, __, onCleanup) => {
+  loadedId = ''
+  let stale = false
+  onCleanup(() => { stale = true })
   if (docStore.currentDocId && editor.value) {
     // 使用新的内容获取方法
-    const content = await docStore.getDocumentContent(docStore.currentDocId)
-    editor.value.commands.setContent(content || '没找到')
+    const id = docStore.currentDocId
+    const content = await docStore.getDocumentContent(id)
+    if (stale || id !== docStore.currentDocId || !editor.value) return
+    editor.value.commands.setContent(content || '', { emitUpdate: false })
+    loadedId = id
     const currentDoc = docStore.documents.find(d => d.id === docStore.currentDocId)
     selectedProjectId.value = currentDoc?.projectId || null
   }
@@ -466,7 +477,7 @@ const addExternalDocumentLink = async () => {
               
               // 调用Flask后端API创建转换文档记录
               const axios = (await import('axios')).default
-              const response = await axios.post('http://localhost:5000/api/converted_documents', {
+              const response = await axios.post(backend + '/api/converted_documents', {
                 id: uniqueId,
                 content_id: contentId,
                 file_path: result.filePath
