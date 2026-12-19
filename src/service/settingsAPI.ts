@@ -1,7 +1,8 @@
+import { backend } from './backend';
 import axios from 'axios'
 
 const apiClient = axios.create({
-  baseURL: 'http://localhost:5000/api',
+  baseURL: backend + '/api',
   timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 })
@@ -13,6 +14,7 @@ export interface ProviderConfig {
 }
 
 export interface LlmConfigResponse {
+  internships_enabled?: boolean
   deepseek: ProviderConfig
   dashscope: ProviderConfig
 }
@@ -29,6 +31,7 @@ export interface ProviderUpdate {
 }
 
 export async function saveLlmConfig(payload: {
+  internships_enabled: boolean
   deepseek: ProviderUpdate
   dashscope: ProviderUpdate
 }): Promise<void> {

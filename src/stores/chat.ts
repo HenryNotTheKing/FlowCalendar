@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { sendMessage, stopStreamResponse } from '../service/chatAPI';
+import type { InternshipReport } from '../service/chatAPI';
 import { ChatParams } from './ChatParams';
 export const ChatStore = defineStore("chat", () => {
   // 状态定义
@@ -13,6 +14,8 @@ export const ChatStore = defineStore("chat", () => {
     timestamp: Date;
     type: 'text';
     completed: boolean;
+    loginQuery?: string;
+    report?: InternshipReport;
   }>>([]);
   
   const inputMessage = ref("");
@@ -62,6 +65,14 @@ export const ChatStore = defineStore("chat", () => {
           data_type: 'text',
           thread_id: thread_id.value,
           is_resume: false,
+          signal: abortController.value.signal,
+          onLogin: () => {
+            messages.value[aiMessageIndex].loginQuery = userMessage;
+            messages.value[aiMessageIndex].content = '请登录小红书后再检索。';
+          },
+          onInternships: report => {
+            messages.value[aiMessageIndex].report = report;
+          },
           onProgress: (progress) => {
             progressInfo.value = progress;
           }
@@ -76,7 +87,9 @@ export const ChatStore = defineStore("chat", () => {
         }
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
-          console.log('流式响应被用户中断');
+          if (!accumulatedResponse) {
+            messages.value[aiMessageIndex].content = '已停止接收回复。已发出的检索可能仍在运行。';
+          }
         } else {
           throw err;
         }

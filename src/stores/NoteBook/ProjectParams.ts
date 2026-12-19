@@ -1,8 +1,9 @@
+import { backend } from '../../service/backend';
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { DocProject, Document } from '../../types/document';
 import { DocStore } from './DocumentStore';
-const API_BASE_URL = 'http://localhost:5000/api'
+const API_BASE_URL = backend + '/api'
 export const ProjectParams= defineStore('project', () => {
   const projects = ref([] as DocProject[]);
   const activeProjectId = ref(null as string | null);

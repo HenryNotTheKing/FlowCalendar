@@ -62,7 +62,7 @@ import os
 def get_db_path():
     # 获取用户文档目录（Windows系统）
     docs_dir = os.path.join(os.path.expanduser('~'), 'Documents')
-    app_dir = os.path.join(docs_dir, 'FlowCalendar')
+    app_dir = os.getenv("FLOWCALENDAR_DATA_DIR") or os.path.join(docs_dir, 'FlowCalendar')
     
     # 确保目录存在
     os.makedirs(app_dir, exist_ok=True)
