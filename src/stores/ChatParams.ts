@@ -1,3 +1,4 @@
+import { backend } from '../service/backend';
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ScheduleStore } from "./Calendar/ScheduleStore";
@@ -23,7 +24,7 @@ export const ChatParams = defineStore("ChatParams", () => {
 
     // 初始化 WebSocket
     const initSocket = async () => {
-        socket.value = io("ws://localhost:5000", {
+        socket.value = io(backend, {
             reconnection: true,
             reconnectionAttempts: 3
         });

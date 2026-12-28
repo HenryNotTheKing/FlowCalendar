@@ -81,7 +81,14 @@ const docStore = DocStore()
 
 // 监听路由变化
 watch(() => route.query, (query) => {
-  if (query.eventId) {
+  if (typeof query.documentId === 'string' && query.documentId) {
+    if (!docStore.documents.length) docStore.initializeDocuments();
+    useSideBarParams.resetViews();
+    useSideBarParams.isShowPage = true;
+    useSideBarParams.showDocumentList = false;
+    docStore.currentDocId = query.documentId;
+    docStore.docChanged = !docStore.docChanged;
+  } else if (query.eventId) {
     const doc = docStore.findDocByEventId(query.eventId as string)
     if (doc) {
       docStore.currentDocId = doc.id

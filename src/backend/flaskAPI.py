@@ -2,9 +2,7 @@ from flask import jsonify, request
 from flask.views import MethodView
 from models import ScheduleEvent, Categories, Document,Project,Content,TodoTask,TodoProject, ProjectTag, ConvertedDocument
 from datetime import datetime, timezone
-from markitdown import MarkItDown
 from extension import db
-md = MarkItDown()
 def format_naive_as_utc(dt):
     if dt is None:
         return None
@@ -955,7 +953,8 @@ class ConvertedDocumentAPI(MethodView):
             if not data.get("id") or not data.get('content_id') or not data.get('file_path'):
                 return jsonify({'error': '缺少必要字段 content_id 或 file_path'}), 400
             
-            result = md.convert(data.get('file_path'))
+            from markitdown import MarkItDown
+            result = MarkItDown().convert(data.get('file_path'))
             if not result:
                 return jsonify({'error': '转换文档失败'}), 400
             
@@ -991,21 +990,12 @@ class ConvertedDocumentAPI(MethodView):
             return jsonify({'error': str(e)}), 500
 
 
-import langchain_community.embeddings
-import langchain_community.vectorstores
-from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import DashScopeEmbeddings
 import os
-dashscope_api_key = "sk-17ac2b2ecf484caba72a55292d658feb"
-
-embeddings = DashScopeEmbeddings(
-    model="text-embedding-v1", dashscope_api_key=dashscope_api_key
-)
 
 def get_db_path():
     # 获取用户文档目录（Windows系统）
     docs_dir = os.path.join(os.path.expanduser('~'), 'Documents')
-    app_dir = os.path.join(docs_dir, 'FlowCalendar')
+    app_dir = os.getenv("FLOWCALENDAR_DATA_DIR") or os.path.join(docs_dir, 'FlowCalendar')
     
     # 确保目录存在
     os.makedirs(app_dir, exist_ok=True)
@@ -1030,6 +1020,12 @@ class updateRagAPI(MethodView):
             
             # 导入文本分割器
             from langchain.text_splitter import RecursiveCharacterTextSplitter
+            from langchain_community.vectorstores import FAISS
+            from langchain_community.embeddings import DashScopeEmbeddings
+            key = (_read_llm_config_file().get("dashscope") or {}).get("api_key") or os.getenv("DASHSCOPE_API_KEY")
+            if not key:
+                return jsonify({"error": "请先在设置中配置 DashScope"}), 400
+            embeddings = DashScopeEmbeddings(model="text-embedding-v1", dashscope_api_key=key)
             
             # 创建文本分割器，设置最大块大小为2000字符，留出一些余量
             text_splitter = RecursiveCharacterTextSplitter(
@@ -1107,77 +1103,13 @@ class updateRagAPI(MethodView):
             return jsonify({'error': str(e)}), 500
 
 # ============================================================
-# LLM Config API - 管理 DeepSeek / DashScope 的 base_url 与 api_key
-# ============================================================
-import json as _json
-from pathlib import Path as _Path
-
-_LLM_CONFIG_PATH = _Path(os.path.expanduser("~")) / "Documents" / "FlowCalendar" / "llm_config.json"
-
-
-def _mask_api_key(key: str) -> str:
-    if not key:
-        return ""
-    if len(key) <= 8:
-        return "*" * len(key)
-    return key[:4] + "*" * (len(key) - 8) + key[-4:]
-
-
-def _read_llm_config_file() -> dict:
-    if _LLM_CONFIG_PATH.is_file():
-        try:
-            with open(_LLM_CONFIG_PATH, "r", encoding="utf-8") as f:
-                return _json.load(f) or {}
-        except (OSError, _json.JSONDecodeError):
-            return {}
-    return {}
-
-
-class LlmConfigAPI(MethodView):
-    def get(self):
-        cfg = _read_llm_config_file()
-        result = {}
-        for provider in ("deepseek", "dashscope"):
-            p = cfg.get(provider) or {}
-            api_key = (p.get("api_key") or "").strip()
-            result[provider] = {
-                "base_url": (p.get("base_url") or "").strip(),
-                "api_key_masked": _mask_api_key(api_key),
-                "has_key": bool(api_key),
-            }
-        return jsonify(result), 200
-
-    def post(self):
-        data = request.json or {}
-        existing = _read_llm_config_file()
-        new_cfg = {}
-        for provider in ("deepseek", "dashscope"):
-            incoming = data.get(provider) or {}
-            current = existing.get(provider) or {}
-            base_url = (incoming.get("base_url") or "").strip()
-            # api_key 为空字符串 / None -> 保留旧值
-            new_key = incoming.get("api_key")
-            if new_key is None or str(new_key).strip() == "":
-                api_key = (current.get("api_key") or "").strip()
-            else:
-                api_key = str(new_key).strip()
-            new_cfg[provider] = {"base_url": base_url, "api_key": api_key}
-        try:
-            _LLM_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-            with open(_LLM_CONFIG_PATH, "w", encoding="utf-8") as f:
-                _json.dump(new_cfg, f, ensure_ascii=False, indent=2)
-            return jsonify({"message": "ok"}), 200
-        except OSError as exc:
-            return jsonify({"error": str(exc)}), 500
-
-# ============================================================
 # LLM Config API
 # ============================================================
 import json as _json
 import os as _os
 from pathlib import Path as _Path
 
-_LLM_CONFIG_PATH = _Path(_os.path.expanduser("~")) / "Documents" / "FlowCalendar" / "llm_config.json"
+_LLM_CONFIG_PATH = _Path(_os.getenv("FLOWCALENDAR_DATA_DIR") or _Path.home() / "Documents" / "FlowCalendar") / "llm_config.json"
 
 
 def _mask_api_key(key: str) -> str:
@@ -1201,7 +1133,7 @@ def _read_llm_config_file() -> dict:
 class LlmConfigAPI(MethodView):
     def get(self):
         cfg = _read_llm_config_file()
-        result = {}
+        result = {"internships_enabled": cfg.get("internships_enabled", True)}
         for provider in ("deepseek", "dashscope"):
             p = cfg.get(provider) or {}
             api_key = (p.get("api_key") or "").strip()
@@ -1215,10 +1147,13 @@ class LlmConfigAPI(MethodView):
     def post(self):
         data = request.json or {}
         existing = _read_llm_config_file()
-        new_cfg = {}
+        enabled = data.get("internships_enabled", existing.get("internships_enabled", True))
+        if not isinstance(enabled, bool):
+            return jsonify(error="实习抓手开关必须是布尔值"), 400
+        new_cfg = {"internships_enabled": enabled}
         for provider in ("deepseek", "dashscope"):
-            incoming = data.get(provider) or {}
             current = existing.get(provider) or {}
+            incoming = data.get(provider) or current
             base_url = (incoming.get("base_url") or "").strip()
             new_key = incoming.get("api_key")
             if new_key is None or str(new_key).strip() == "":
@@ -1230,6 +1165,9 @@ class LlmConfigAPI(MethodView):
             _LLM_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
             with open(_LLM_CONFIG_PATH, "w", encoding="utf-8") as f:
                 _json.dump(new_cfg, f, ensure_ascii=False, indent=2)
+            if not enabled or existing.get("deepseek") != new_cfg["deepseek"]:
+                from internship_runtime import runtime
+                runtime.stop()
             return jsonify({"message": "ok"}), 200
         except OSError as exc:
             return jsonify({"error": str(exc)}), 500

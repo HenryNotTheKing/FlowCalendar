@@ -18,7 +18,7 @@ from langchain_deepseek import ChatDeepSeek
 load_dotenv(override=True)
 
 # 配置文件路径，与前端设置面板共享
-LLM_CONFIG_PATH = Path(os.path.expanduser("~")) / "Documents" / "FlowCalendar" / "llm_config.json"
+LLM_CONFIG_PATH = Path(os.getenv("FLOWCALENDAR_DATA_DIR") or Path.home() / "Documents" / "FlowCalendar") / "llm_config.json"
 
 # API Key 必须由用户在「设置」面板或环境变量中提供，不再内置任何默认密钥
 _DEFAULT_DEEPSEEK_API_KEY = ""

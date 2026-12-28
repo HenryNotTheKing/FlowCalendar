@@ -1,0 +1,6 @@
+# Install the exact open-source release and its pinned ACPs SDK.
+internship-catcher[acps] @ git+https://github.com/dymm9977/Internship_Catcher.git@f22110367000829f7ddbad42d7ca33440fd06c30
+Flask==3.1.0
+Flask-Cors==5.0.1
+Flask-SQLAlchemy==3.1.1
+langgraph==0.6.7

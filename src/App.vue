@@ -40,6 +40,7 @@
 </template>
 
 <script setup>
+import { SettingsStore } from './stores/SettingsStore';
 import ChatBox from './component/ChatBox.vue';
 import SettingsPanel from './component/Settings/SettingsPanel.vue';
 import { DocStore } from './stores/NoteBook/DocumentStore';
@@ -53,13 +54,12 @@ import { SideBarParams } from './stores/NoteBook/SideBarParams';
 const docStore = DocStore();
 const useChatParams = ChatParams();
 const router = useRouter()
-router.push('/').catch(err => {
-    console.log('Navigation duplicate:', err)
-})
+if (location.protocol === 'file:') router.push('/')
 const useThemeStore = ThemeStore();
 const settingsVisible = ref(false);
 
 useThemeStore.initTheme();
+SettingsStore().fetchConfig();
 
 </script>
 

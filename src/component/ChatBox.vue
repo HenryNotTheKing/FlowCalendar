@@ -26,16 +26,26 @@
 
         <div class="dialog-box" ref="scrollContainer" @dragover.prevent="onDragOver" @dragleave="onDragLeave" @drop.prevent="onDrop"
           :class="{ 'drag-over': dragOver }">
+          <div v-if="settings.internshipsEnabled && !useChatStore.messages.some(msg => msg.sender === 'user')" class="intern-start">
+            <strong>找实习</strong>
+            <p>选择示例，修改城市或方向后按回车发送。</p>
+            <button v-for="prompt in prompts" :key="prompt.text" @click="fillPrompt(prompt.text)">
+              {{ prompt.label }}<span>{{ prompt.text }}</span>
+            </button>
+          </div>
           <transition-group name="message-fade" appear>
             <div v-for="(msg, index) in useChatStore.messages" :key="index + msg.timestamp.getTime()"
               :class="['message', msg.sender]">
-              <div class="bubble">
+              <div class="bubble" :class="{ 'with-report': msg.report }">
                 <div class="profolio" v-if="msg.sender === 'ai'">
                   <Bot color="#999999" :size="20" />
                 </div>
                 <div class="message-content">
+                  <InternshipLogin v-if="settings.internshipsEnabled && msg.loginQuery && index === useChatStore.messages.length - 1"
+                    @retry="retrySearch(msg.loginQuery)" />
+                  <InternshipResult v-else-if="msg.report" :report="msg.report" />
                   <div 
-                    v-if="msg.completed || msg.sender === 'user'" 
+                    v-else-if="msg.completed || msg.sender === 'user'"
                     class="markdown-content"
                     v-html="renderedMarkdown(msg.content)"
                   >
@@ -54,7 +64,7 @@
               </div>
               <div class="sub-info">
                 <div class="timestamp">{{ formatTime(msg.timestamp) }}</div>
-                <div class="copy-button" v-if="msg.sender === 'ai'" @click="copyMessage(msg.content)">
+                <div class="copy-button" v-if="msg.sender === 'ai' && !msg.report" @click="copyMessage(msg.content)">
                   <Copy color="#999999" :size="14" />
                 </div>
                 <div class="progress-info" v-if="msg.sender === 'ai' && !msg.completed">{{ useChatStore.progressInfo }}</div>
@@ -86,7 +96,11 @@
 <script setup lang="ts">
 import { ChatParams } from '../stores/ChatParams';
 import { ChatStore } from '../stores/chat';
-import { ref, onMounted, computed, nextTick } from 'vue';
+import { ref, onMounted, computed, nextTick, watch } from 'vue';
+import DOMPurify from 'dompurify';
+import { SettingsStore } from '../stores/SettingsStore';
+import InternshipLogin from './InternshipLogin.vue';
+import InternshipResult from './InternshipResult.vue';
 import { Trash2 , XIcon, PaperclipIcon, Bot, User, Copy } from 'lucide-vue-next';
 import { marked } from 'marked';
 import hljs from 'highlight.js';
@@ -95,7 +109,26 @@ import 'highlight.js/styles/github-dark.css';
 
 const useChatParams = ChatParams();
 const useChatStore = ChatStore();
+const settings = SettingsStore();
+function retrySearch(query: string) {
+  if (useChatStore.isLoading) return;
+  const draft = useChatStore.inputMessage;
+  useChatStore.inputMessage = query;
+  useChatStore.send();
+  useChatStore.inputMessage = draft;
+}
 const inputRef = ref<HTMLInputElement | null>(null);
+const prompts = [
+  { label: '仅采集文字', text: '帮我找近两周北京的大模型实习' },
+  { label: '模型精筛', text: '/实习精筛 北京 大模型预训练实习，优先发论文' },
+];
+function fillPrompt(text: string) {
+  useChatStore.inputMessage = text;
+  inputRef.value?.focus();
+}
+watch(() => useChatStore.isLoading, loading => {
+  if (!loading) nextTick(() => scrollContainer.value?.querySelector('.message:last-child')?.scrollIntoView({block:'start'}));
+});
 
 // 存储待发送的文件
 const pendingFiles = ref<{file: File, message: string}[]>([]);
@@ -544,7 +577,6 @@ const formatTime = (date: Date) => {
     minute: '2-digit' 
   });
 };
-import DOMPurify from 'dompurify';
 // 复制的是原始的Markdown文本（msg.content），而不是渲染后的HTML
 const copyMessage = async (content: string) => {
   try {
@@ -618,7 +650,7 @@ const renderMarkdown = (content: string): string => {
   } as any);
 
   // 现在 marked.parse 会同步返回 string
-  return marked.parse(content) as string;
+  return DOMPurify.sanitize(marked.parse(content) as string);
 };
 
 // 计算属性：渲染后的 Markdown 内容
@@ -627,6 +659,17 @@ const renderedMarkdown = computed(() => (content: string) => renderMarkdown(cont
 </script>
 
 <style scoped>
+.bubble.with-report { width: 100%; max-width: 100%; box-sizing: border-box; }
+.with-report .message-content { min-width: 0; flex: 1; }
+.intern-start { padding: 16px; font-size: 13px; text-align: left; }
+.intern-start p { margin: 6px 0 16px; opacity: .76; }
+.intern-start button {
+  display: block; text-align: left; width: 100%; padding: 10px 12px; margin: 8px 0;
+  background: transparent; color: inherit; font: inherit; font-weight: 600;
+  border-radius: 10px; border: 1px solid #87988f55; cursor: pointer;
+}
+.intern-start button:hover { background: #37957814; }
+.intern-start span { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; opacity: .8; }
 
 .progress-info{
   color: #787878;

@@ -1,10 +1,11 @@
+import { backend } from '../../service/backend';
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { Document, Content } from '../../types/document'
 import { ProjectParams } from './ProjectParams'
 import { SideBarParams } from './SideBarParams'
 // 添加API基础URL
-const API_BASE_URL = 'http://localhost:5000/api'
+const API_BASE_URL = backend + '/api'
 
 export const DocStore = defineStore("DocStore", () => {
   const documents = ref([] as Document[])
@@ -150,10 +151,10 @@ export const DocStore = defineStore("DocStore", () => {
         contentCache.value.push({id:doc.id, content})
       }
       
-      // 更新文档标题为H1标题（最多10个字）
+      // 实习报告的标题包含日期与检索条件，保留完整标题。
       const h1Match = content.match(/<h1>(.*?)<\/h1>/);
       if (h1Match && h1Match[1]) {
-        const h1Text = h1Match[1].substring(0, 10);
+        const h1Text = h1Match[1].substring(0, doc.id.startsWith('ic-') ? 100 : 10);
         if (doc.title !== h1Text) {
           doc.title = h1Text;
         }

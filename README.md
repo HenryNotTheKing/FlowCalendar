@@ -2,6 +2,12 @@
 
 # FlowCalendar
 
+**内置实习抓手 · Internship Catcher** · [中文指南](docs/internships.md) · [English guide](docs/internships.en.md)
+
+在聊天中找小红书实习帖，查看原帖，保存为笔记或加入每日待办。默认开启，仅在发起请求时启动。文字采集无需模型密钥。
+
+Find internships in chat, open the original posts, save notes and track applications. Enabled by default and started on demand. Text collection needs no model key.
+
 **一款 AI 驱动的桌面端日程 / 待办 / 笔记一体化工作台**
 **An AI-powered all-in-one calendar · todo · notebook desktop workspace**
 
@@ -44,6 +50,7 @@ Switch between DeepSeek / DashScope (Qwen) models on the fly and toggle dark mod
 | ✅ **待办看板** To-Do | 项目分组、标签、四级优先级、重复规则、淡入淡出动画 |
 | 📝 **笔记文档** Notebook | 富文本（Tiptap）、事件关联、全文检索、外部 Markdown / 图片 / 表格导入 |
 | 🤖 **AI 助手** Agent | LangGraph 工作流，文本 / 图片 / 表格三种输入抽取日程，流式回复 |
+| **[实习抓手](docs/internships.md)** Internship Catcher | 通过 ACPs 查找小红书实习帖，按需精筛，查看原帖、保存文档、添加跟进 |
 | 🔍 **本地 RAG** | FAISS 向量检索，所有笔记内容可被 Agent 引用 |
 | ⚙️ **设置中心** Settings | 右上角齿轮入口，配置 DeepSeek / DashScope 的 Base URL、API Key，切换主题 |
 | 🎨 **明暗主题** Theme | 即时切换，原生 Windows 标题栏颜色随之同步 |
@@ -78,53 +85,31 @@ Switch between DeepSeek / DashScope (Qwen) models on the fly and toggle dark mod
 
 ### 环境要求 / Prerequisites
 
-- **Node.js** 18+
-- **Python** 3.10 / 3.11 推荐
-- **Windows**（当前数据路径基于 `~/Documents`，跨平台需自行调整）
+开发环境使用 Windows、Python 3.12、Git 和 Node.js 22。真实检索还需要 Chrome。已打包的 Windows 版可直接运行，无需开发工具。
 
-### 1) 克隆 / Clone
+For development, use Windows, Python 3.12, Git and Node.js 22. Live collection requires Chrome. Windows bundles include the backend and its dependencies.
 
-```bash
-git clone https://github.com/HenryNotTheKing/FlowCalendar.git
-cd FlowCalendar
+### 1) 安装依赖 / Install
+
+在包含此功能的 FlowCalendar 分支根目录运行以下命令。安装程序会获取指定版本的实习抓手与 ACPs SDK，无需另行克隆。
+
+Run in the root of this branch. The pinned Internship Catcher and ACPs SDK are installed automatically.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r src/backend/requirements-runtime.txt
+npm.cmd ci
 ```
 
-### 2) 安装依赖 / Install
+### 2) 启动 / Run
 
-```bash
-# 前端 Frontend
-npm install
-
-# 后端 Backend
-cd src/backend
-pip install -r requirements.txt
-cd ../..
-```
-
-### 3) 启动后端 / Start backend
-
-```bash
-python src/backend/app.py
-# Flask 监听 http://localhost:5000
-```
-
-### 4) 启动桌面端 / Start desktop app
-
-新开一个终端：
-
-```bash
-npm run dev
-```
-
-Electron 会自动加载 Vite 开发服务器，前后端联调完毕。
-
-### 5) 打包 / Build
-
-```bash
-npm run build
-```
-
-产物输出至 `build/`（由 `electron-builder.json5` 控制）。
+| 运行方式 Mode | 命令 Command |
+| --- | --- |
+| 网页版 Web · [localhost:5173](http://localhost:5173/) | `python scripts/run_internships.py` |
+| 离线演示 Offline demo | `python scripts/run_internships.py --demo` |
+| 桌面开发 Desktop development | 先运行 `python src/backend/app.py`，再在另一终端运行 `npm.cmd run dev` |
+| Windows x64 安装包 Windows installer | 在上述专用虚拟环境中运行 `npm.cmd run build`，产物在 `build/` |
 
 ---
 
@@ -134,6 +119,7 @@ npm run build
 
 | 分区 Section | 说明 Description |
 | --- | --- |
+| **实习抓手 Internship Catcher** | 默认开启，保存后立即生效。Enabled by default. Changes take effect on save. |
 | **外观 Appearance** | 明 / 暗主题切换；Windows 标题栏颜色实时同步 |
 | **DeepSeek** | 自定义 Base URL 与 API Key（用于 `deepseek-v4-flash`） |
 | **通义 DashScope** | 自定义 Base URL 与 API Key（用于 `qwen3-coder-flash` / `qwen-flash` / `qwen-vl-ocr`） |
@@ -141,19 +127,19 @@ npm run build
 行为规则：
 
 - API Key 仅以掩码形式回显（如 `sk-2***...c369`）；输入框留空表示**保留旧值**。
-- 配置写入 `~/Documents/FlowCalendar/llm_config.json`，**重启后端后**生效。
-- 缺省时按优先级回退：配置文件 → 环境变量 (`DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY`) → 内置默认值。
+- 设置保存在 `~/Documents/FlowCalendar/llm_config.json`。普通日历助手修改模型配置后需重启。
+- 模型密钥优先读取本地配置，其次读取环境变量 `DEEPSEEK_API_KEY` 或 `DASHSCOPE_API_KEY`。安装包不含密钥。
 
 ---
 
 ## 📂 数据存储位置 / Data Locations
 
-所有用户数据写入 Windows 文档目录，方便备份与迁移：
+日历数据默认保存在 Windows 文档目录。实习抓手的浏览器登录态单独保存在 `~/.internship-catcher/.data/`。备份或分享时请排除登录态和密钥。
 
 ```
 ~/Documents/FlowCalendar/
 ├── flowcalendar.db        # SQLite 主数据库
-├── llm_config.json        # 模型与主题配置
+├── llm_config.json        # 模型与实习抓手配置
 ├── faiss_index/           # RAG 向量索引
 └── resources/             # 用户上传/转换的外部文档
 ```

@@ -10,7 +10,7 @@ import os
 def get_db_path():
     # 获取用户文档目录（Windows系统）
     docs_dir = os.path.join(os.path.expanduser('~'), 'Documents')
-    app_dir = os.path.join(docs_dir, 'FlowCalendar')
+    app_dir = os.getenv("FLOWCALENDAR_DATA_DIR") or os.path.join(docs_dir, 'FlowCalendar')
     
     # 确保目录存在
     os.makedirs(app_dir, exist_ok=True)
@@ -25,7 +25,9 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # 配置CORS
 db.init_app(app)
-cors.init_app(app, origins=["http://localhost:5173"])
+app.config['TRUSTED_HOSTS'] = ['localhost', '127.0.0.1']
+if not os.getenv("FLOW_WEB_DIST"):
+    cors.init_app(app, origins=[f"http://localhost:{os.getenv('FLOW_WEB_PORT', '5173')}"])
 
 # 注册路由
 app.add_url_rule('/api/events', view_func=ScheduleEventAPI.as_view('events_api'), methods=['POST'])
@@ -53,6 +55,8 @@ app.add_url_rule('/api/llm_config', view_func=LlmConfigAPI.as_view('llm_config_a
 # 导入并注册realAgent
 import Agent
 Agent.create_app(app)
+from internships import internships
+app.register_blueprint(internships)
         
 @app.cli.command()
 def create_db():
@@ -92,26 +96,14 @@ def add_default_project():
     
     db.session.commit()
 
+def initialize_database():
+    with app.app_context():
+        db.create_all()
+        add_default_project()
+
+
 if __name__ == '__main__':
     import sys
-    # 检查命令行参数以确定是否启用调试模式
-    debug_mode = '--debug=False' not in sys.argv
-    
-    # 将数据库检测和运行服务器放在同一个上下文管理器内
-    with app.app_context():
-        # 使用统一的get_db_path()方法
-        db_path = get_db_path()
-        if not os.path.exists(db_path):
-            db.create_all()
-            # 创建默认项目
-            add_default_project()
-            print(f'Database created: {db_path}')
-
-        else:
-            # 数据库已存在，检查并创建默认项目
-            add_default_project()
-            print('Default projects checked/created')
-            print(f'Using database: {db_path}')
-
-    # 确保app.run在上下文管理器外部执行
-    app.run(debug=debug_mode)
+    initialize_database()
+    app.run(host="127.0.0.1", port=int(os.getenv("FLOW_API_PORT", "5000")),
+            debug="--debug=True" in sys.argv)

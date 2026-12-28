@@ -1,6 +1,5 @@
 from flask import request, jsonify, stream_with_context, Response
-from Graph import calendar_agent_flow
-from langgraph.types import Command  # 导入Command类
+from internships import is_internship_request, stream_internships
 import json
 import tempfile
 import os
@@ -31,6 +30,8 @@ def handle_message(message):
         stop_stream_flag = False
         has_interrupt = False
         try:
+            from Graph import calendar_agent_flow
+            from langgraph.types import Command
             # 根据是否是resume操作选择不同的输入
             if message.get("is_resume"):  # 修改默认值为False
                 # 使用Command对象恢复中断
@@ -84,7 +85,7 @@ def handle_message(message):
                         yield json.dumps({"type": "new_event",
                                           "is_resume": False,
                                           "data": chunk["new_event"], 
-                                          "thread_id": message.get("thread_id", "default")})
+                                          "thread_id": message.get("thread_id", "default")}) + "\n"
     
             # 如果没有中断，发送完成信号
             if not has_interrupt:
@@ -98,7 +99,7 @@ def handle_message(message):
                 # 发送错误信息
                 yield json.dumps({
                     "type": "error",
-                    "data": str(e),
+                    "data": "日历助手未能响应，请检查模型配置和后端依赖。",
                     "thread_id": message.get("thread_id", "default")
                 }) + "\n"
     
@@ -110,7 +111,6 @@ def create_app(app):
     def chat():
         global current_stream_thread, TEMP_FILES
         data = request.json
-        print(data)
         # 确保data是一个字典
         if not isinstance(data, dict):
             return jsonify({'error': '请求数据格式不正确'}), 400
@@ -119,6 +119,10 @@ def create_app(app):
             return jsonify({'error': 'thread_id 不能为空'}), 401
         
         message_type = data.get('data_type', 'text')
+        if (message_type == 'text' and not data.get("is_resume")
+                and is_internship_request(data.get("message"))):
+            return Response(stream_with_context(stream_internships(data["message"])),
+                            mimetype="application/x-ndjson")
         tmp_file_path = None  # 初始化临时文件路径变量
         if message_type == 'text':
             pass
@@ -189,6 +193,7 @@ def create_app(app):
         return response
 
 if __name__ == '__main__':
+    from Graph import calendar_agent_flow
     input_data = {"user_message": "明天下午五点开会,六点结束", "data": "", "data_type": "text"}
     #input_data = {"user_message": "你好啊", "data": "", "data_type": "text"}
     for mode, chunk in calendar_agent_flow.stream(

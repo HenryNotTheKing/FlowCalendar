@@ -30,6 +30,14 @@
           </div>
         </section>
 
+        <section class="settings-section">
+          <label class="section-title agent-toggle">
+            实习抓手
+            <input type="checkbox" role="switch" v-model="enabled" :disabled="settings.loading || settings.saving" />
+          </label>
+          <div class="hint-text">在聊天中查找小红书实习帖。发送请求后才启动，首次使用需用手机扫码。默认仅收集文字，精筛时才调用 DeepSeek。</div>
+        </section>
+
         <!-- DeepSeek -->
         <section class="settings-section">
           <div class="section-title">DeepSeek</div>
@@ -49,7 +57,7 @@
               type="password"
               class="form-input"
               :class="{ 'has-mask': settings.deepseek.hasKey && !settings.deepseek.apiKey }"
-              :placeholder="settings.deepseek.hasKey ? DOT_MASK : '请输入 sk-... （必填）'"
+              :placeholder="settings.deepseek.hasKey ? DOT_MASK : '请输入 API Key'"
               autocomplete="off"
             />
             <div v-if="settings.deepseek.hasKey" class="hint-text">已配置，留空保留原 Key</div>
@@ -75,7 +83,7 @@
               type="password"
               class="form-input"
               :class="{ 'has-mask': settings.dashscope.hasKey && !settings.dashscope.apiKey }"
-              :placeholder="settings.dashscope.hasKey ? DOT_MASK : '请输入 sk-... （必填）'"
+              :placeholder="settings.dashscope.hasKey ? DOT_MASK : '请输入 API Key'"
               autocomplete="off"
             />
             <div v-if="settings.dashscope.hasKey" class="hint-text">已配置，留空保留原 Key</div>
@@ -88,7 +96,7 @@
 
       <div class="settings-footer">
         <button class="btn btn-default" @click="close" :disabled="settings.saving">取消</button>
-        <button class="btn btn-primary" @click="onSave" :disabled="settings.saving">
+        <button class="btn btn-primary" @click="onSave" :disabled="settings.saving || settings.loading">
           {{ settings.saving ? '保存中…' : '保存' }}
         </button>
       </div>
@@ -107,6 +115,7 @@ const emit = defineEmits<{ (e: 'update:visible', v: boolean): void }>()
 
 const settings = SettingsStore()
 const themeStore = ThemeStore()
+const enabled = ref(settings.internshipsEnabled)
 const toastMsg = ref('')
 const DOT_MASK = '●'.repeat(16)
 
@@ -114,7 +123,8 @@ watch(
   () => props.visible,
   (v) => {
     if (v) {
-      settings.fetchConfig()
+      enabled.value = settings.internshipsEnabled
+      settings.fetchConfig().then(() => { enabled.value = settings.internshipsEnabled })
       toastMsg.value = ''
     }
   },
@@ -129,9 +139,9 @@ function setTheme(target: 'light' | 'dark') {
 }
 
 async function onSave() {
-  const ok = await settings.saveConfig()
+  const ok = await settings.saveConfig(enabled.value)
   if (ok) {
-    toastMsg.value = '配置已保存，重启后端后生效'
+    toastMsg.value = '设置已保存'
     setTimeout(() => {
       toastMsg.value = ''
       close()
@@ -141,6 +151,11 @@ async function onSave() {
 </script>
 
 <style scoped>
+.agent-toggle { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+.agent-toggle input { cursor: pointer; appearance: none; width: 36px; height: 21px; border-radius: 20px; background: #999; padding: 3px; }
+.agent-toggle input::before { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: white; transition: transform .15s; }
+.agent-toggle input:checked { background: #24765e; }
+.agent-toggle input:checked::before { transform: translateX(15px); }
 .settings-overlay {
   position: fixed;
   top: 0;

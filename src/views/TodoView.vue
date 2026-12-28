@@ -22,8 +22,12 @@ import SideBar from '../component/Todolist/SideBar.vue'
 import TodoList from '../component/Todolist/TodoList.vue'
 import EventList from '../component/Todolist/EventList.vue'
 import MyProject from '../component/Todolist/MyProject.vue'
+import { onMounted } from 'vue'
+import { ProjectParams } from '../stores/TodoList/ProjectParams'
 
 const useTodoSideBarParams = TodoSideBarParams();
+const projects = ProjectParams();
+onMounted(() => projects.init());
 
 </script>
 

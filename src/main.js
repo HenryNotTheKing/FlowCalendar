@@ -1,3 +1,4 @@
+import { backend } from './service/backend';
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
@@ -8,7 +9,7 @@ import 'element-plus/theme-chalk/dark/css-vars.css'
 import './assets/background.css'
 import './styles/theme.css'
 
-axios.defaults.baseURL = 'http://localhost:5000'
+axios.defaults.baseURL = backend
 
 import App from './App.vue'
 import router from './router'
